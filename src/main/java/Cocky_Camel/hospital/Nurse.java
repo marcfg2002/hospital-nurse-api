@@ -14,7 +14,7 @@ public class Nurse {
     @Column(name = "NOMBRE", nullable = false)
     private String name;
 
-    @Column(name = "USUARIO", nullable = false)
+    @Column(name = "USUARIO", nullable = false, unique = true)
     private String user;
 
     @Column(name = "PASSWORD", nullable = false)

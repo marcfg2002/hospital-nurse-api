@@ -1,144 +1,87 @@
 package Cocky_Camel.hospital;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.web.server.ResponseStatusException;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.ClassPathResource;
-import java.io.InputStream;
-import org.springframework.data.jpa.repository.JpaRepository;
+import Cocky_Camel.hospital.NurseDtos.LoginRequest;
+import Cocky_Camel.hospital.NurseDtos.LoginResponse;
+import Cocky_Camel.hospital.NurseDtos.NurseResponse;
+import Cocky_Camel.hospital.NurseDtos.RegisterRequest;
+import Cocky_Camel.hospital.NurseDtos.UpdateRequest;
+import Cocky_Camel.hospital.SessionInterceptor.NoSession;
+import jakarta.validation.Valid;
 
-@Controller
-@RequestMapping
+@RestController
+@RequestMapping("/nurse")
 public class NurseController {
 
-	@Autowired
-	private NurseRepository nurseRepository;
+	private final NurseService nurses;
+	private final SessionService sessions;
 
-	@GetMapping("/index")
-	public @ResponseBody Iterable<Nurse> getAllNurses() {
-		return nurseRepository.findAll();
+	public NurseController(NurseService nurses, SessionService sessions) {
+		this.nurses = nurses;
+		this.sessions = sessions;
 	}
 
-	private List<Nurse> nurses = new ArrayList<>();
-
-	/**
-	 * public NurseController() { try { ObjectMapper mapper = new ObjectMapper();
-	 * mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-	 * 
-	 * InputStream is = new
-	 * ClassPathResource("static/nurses.json").getInputStream(); nurses =
-	 * mapper.readValue(is, new TypeReference<List<Nurse>>() { }); } catch
-	 * (Exception e) { e.printStackTrace(); } }
-	 **/
-
-	@GetMapping("/nurse/name/{name}")
-	public ResponseEntity<?> findByName(@PathVariable String name) {
-		Nurse nurse = nurseRepository.findByNameIgnoreCase(name);
-
-		if (nurse != null) {
-			return ResponseEntity.ok(nurse);
-		}
-
-		return ResponseEntity.status(404).body("No se encontró ningún enfermero con el nombre: " + name);
+	@NoSession
+	@PostMapping("/login")
+	public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+		return nurses.login(request);
 	}
 
-	@GetMapping("/nurse/index")
-	public ResponseEntity<List<Nurse>> getAll() {
-		List<Nurse> nurses = nurseRepository.findAll();
-		return ResponseEntity.ok(nurses);
+	@PostMapping("/logout")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void logout(@RequestAttribute(SessionInterceptor.TOKEN) String token) {
+		sessions.close(token);
 	}
 
-	@PostMapping("/nurse/login/{user}/{password}")
-	public ResponseEntity<String> login(@PathVariable String user, @PathVariable String password) {
-		Nurse nurse = nurseRepository.findByUserIgnoreCase(user);
-
-		if (nurse != null && nurse.getPassword().equals(password)) {
-			return ResponseEntity.ok("Login correcto. Bienvenido/a " + nurse.getName() + "!");
-		} else {
-			return ResponseEntity.status(401).body("Usuario o contraseña incorrectos");
-		}
+	@NoSession
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
+	public NurseResponse register(@Valid @RequestBody RegisterRequest request) {
+		return nurses.register(request);
 	}
 
-	@DeleteMapping("/nurse/{requestedId}")
-	public ResponseEntity<String> deleteNurse(@PathVariable Integer requestedId) {
-		if (nurseRepository.existsById(requestedId)) {
-			nurseRepository.deleteById(requestedId);
-
-			return ResponseEntity.ok().body("Enfermero con ID " + requestedId + " encontrado y borrado.");
-		} else {
-			return ResponseEntity.status(404).body("No se encontró ningún enfermero con el ID: " + requestedId);
-		}
+	@GetMapping
+	public List<NurseResponse> list(@RequestParam(required = false) String name) {
+		return nurses.list(name);
 	}
 
-	@GetMapping("/nurse/{id}")
-	public ResponseEntity<?> getNurseById(@PathVariable Integer id) {
-		Nurse nurse = nurseRepository.findById(id).orElse(null);
-
-		if (nurse != null) {
-			return ResponseEntity.ok(nurse); // 200 OK
-		} else {
-			return ResponseEntity.status(404).body("No se encontró ningún enfermero con el ID: " + id);
-		}
+	@GetMapping("/{id}")
+	public NurseResponse get(@PathVariable int id) {
+		return nurses.get(id);
 	}
 
-	@PostMapping("/nurse")
-	public ResponseEntity<String> createNurse(@RequestBody Nurse nurse) {
-		if (nurse.getName() == null || nurse.getName().trim().isEmpty() || nurse.getUser() == null
-				|| nurse.getUser().trim().isEmpty() || nurse.getPassword() == null
-				|| nurse.getPassword().trim().isEmpty()) {
-			return ResponseEntity.badRequest()
-					.body("Datos inválidos. Los campos 'name', 'user' y 'password' son obligatorios.");
-		}
-
-		try {
-			Nurse savedNurse = nurseRepository.save(nurse);
-			return ResponseEntity.ok("enfermero creado correctamente con ID: " + savedNurse.getId());
-		} catch (Exception e) {
-			return ResponseEntity.badRequest().body("Error 400: No se pudo crear el enfermero. " + e.getMessage());
-		}
+	@PutMapping("/{id}")
+	public NurseResponse update(@PathVariable int id, @RequestAttribute(SessionInterceptor.NURSE_ID) int me,
+			@Valid @RequestBody UpdateRequest request) {
+		onlyOwn(id, me);
+		return nurses.update(id, request);
 	}
 
-	@PutMapping("/nurse/{requestedId}")
-	public ResponseEntity<String> putNurse(@PathVariable Integer requestedId, @RequestBody Nurse nurseUpdate) {
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable int id, @RequestAttribute(SessionInterceptor.NURSE_ID) int me) {
+		onlyOwn(id, me);
+		nurses.delete(id);
+	}
 
-		if (nurseUpdate.getName() == null || nurseUpdate.getName().trim().isEmpty() || nurseUpdate.getUser() == null
-				|| nurseUpdate.getUser().trim().isEmpty() || nurseUpdate.getPassword() == null
-				|| nurseUpdate.getPassword().trim().isEmpty()) {
-
-			return ResponseEntity.status(400)
-					.body("Error 400: Faltan datos obligatorios (nombre, usuario o contraseña) para la actualización.");
-		}
-
-		
-		Optional<Nurse> nurseOptional = nurseRepository.findById(requestedId);
-
-		if (nurseOptional.isPresent()) {
-			Nurse existingNurse = nurseOptional.get();
-
-			existingNurse.setName(nurseUpdate.getName());
-			existingNurse.setUser(nurseUpdate.getUser());
-			existingNurse.setPassword(nurseUpdate.getPassword());
-
-			nurseRepository.save(existingNurse);
-
-			return ResponseEntity.ok()
-					.body("Enfermero con ID " + requestedId + " encontrado y actualizado correctamente (200 OK).");
-
-		} else {
-			return ResponseEntity.status(404)
-					.body("Error 404: No se encontró ningún enfermero con el ID: " + requestedId + " para actualizar.");
+	private static void onlyOwn(int id, int me) {
+		if (id != me) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo puedes cambiar tu propia cuenta.");
 		}
 	}
 }

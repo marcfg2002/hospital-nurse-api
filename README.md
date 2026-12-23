@@ -1,124 +1,66 @@
-# 🐪 The Cocky Camel Hospital Nurse Application API
+# 🐪 Cocky Camel Hospital: API de enfermería
 
-**Group Name:** The Cocky Camel 🐪
+API REST en Spring Boot para el equipo de enfermería de un hospital: cuentas, agenda de consultas, pacientes e historial de visitas con constantes vitales. La usa la [app Android](https://github.com/marcfg2002/hospital-nurse-app).
 
-A robust and scalable backend solution built with **Spring Boot** to support modern hospital nurse operations, focusing on efficient data management and continuous patient monitoring.
-
-The application is an API that facilitates the management and tracking of **patient vital signs and constants during nurse visits**. It serves as the single source of truth, relying on a powerful, centralized **MySQL Cloud Database**.
-
------
-
-## 🎯 Project Overview
-
-This API exposes several REST endpoints to perform core functions on the Nurse entity and support the overall application goals:
-
-### Key Features:
-
-  * **Nurse Management (CRUD):** Securely manage all nurse employee records (Create, Retrieve, Update, Delete).
-  * **Login Validation:** A login system for nurses using a username and password.
-  * **Integration with BBDD:** Use of **Hibernate** for Object-Relational Mapping (ORM) and data persistence in **MySQL**.
-  * **Quality Assurance:** Enforced via a **Continuous Integration (CI) pipeline** using **GitHub Actions**.
-
------
-
-## ⚙️ Technical Stack
-
-| Category | Technology | Notes |
-| :--- | :--- | :--- |
-| **Backend Framework** | Spring Boot | Primary framework for the API development. |
-| **Database** | MySQL | The core relational database. |
-| **ORM** | Hibernate | Tool for object-relational mapping. |
-| **Hosting** | Cloud DB (`filess.io`) | Centralized database for group collaboration. |
-| **Testing/QA** | Postman | Used for checking endpoint functionality. |
-| **CI/CD** | GitHub Actions | Automated workflow for running unit tests. |
-
------
-
-## 🚀 Installation & Setup
-
-Follow these steps to clone the repository, install dependencies, and configure the cloud database environment.
-
-### 1\. Prerequisites
-
-Ensure the following tools are installed on your system:
-
-  * Java Development Kit (JDK)
-  * Apache Maven (or Gradle)
-  * MySQL Server (for design/local testing)
-  * Git
-
-### 2\. Clone the Repository
-
-Clone the global repository:
+## Probarla sin instalar MySQL
 
 ```bash
-git clone [URL_OF_YOUR_GLOBAL_REPOSITORY]
-cd hospital-nurse-application
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
-### 3\. Database Configuration
+Arranca en `http://localhost:8080` con personas inventadas. Entra con `aina.soler` y `camello123`. Al pararla se borra todo.
 
-The project is designed to work with a centralized MySQL database (e.g., hosted on `filess.io`).
+## Con MySQL
 
-1.  **Design:** The expected database model was designed in **MySQL WorkBench**.
+Los datos de conexión van en variables de entorno, nunca en el repo:
 
-2.  **Configuration:** Update the SpringBoot configuration file (`application.properties` or similar) to use the centralized database:
+| Variable | Por defecto |
+|---|---|
+| `DB_URL` | `jdbc:mysql://localhost:3306/hospital?createDatabaseIfNotExist=true` |
+| `DB_USER` | `root` |
+| `DB_PASSWORD` | vacía |
 
-    ```properties
-    # Example for Spring Boot:
-    spring.datasource.url=jdbc:mysql://[filess_io_host]:3306/[db_name]
-    spring.datasource.username=[your_username]
-    spring.datasource.password=[your_password]
-    spring.jpa.hibernate.ddl-auto=update
-    ```
+Las tablas se crean solas. Con una base de la versión anterior, las cuentas siguen valiendo: cada contraseña se cifra la primera vez que su dueño entra.
 
-### 4\. Install Dependencies
+## Endpoints
 
-Install the necessary dependencies:
+Todo pide la cabecera `Authorization: Bearer <token>` menos el login y el registro. Los errores llegan como `{"message": "..."}`.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| `POST` | `/nurse/login` | Entrar con `user` y `password`. Devuelve `token` y `nurse` |
+| `POST` | `/nurse/logout` | Cerrar la sesión |
+| `POST` | `/nurse` | Crear una cuenta: `name`, `user` y `password` |
+| `GET` | `/nurse?name=` | El equipo, con búsqueda opcional |
+| `GET` | `/nurse/{id}` | Una persona del equipo |
+| `PUT` | `/nurse/{id}` | Cambiar tu nombre o tu contraseña (`currentPassword` y `newPassword`) |
+| `DELETE` | `/nurse/{id}` | Eliminar tu cuenta |
+| `GET` | `/patient?name=` | Pacientes, con búsqueda opcional |
+| `POST` | `/patient` | Añadir: `name`, `birthDate`, `allergies` y `background` |
+| `GET`, `PUT` | `/patient/{id}` | Ver o cambiar una ficha |
+| `GET` | `/patient/{id}/visits` | El historial, de lo más nuevo a lo más antiguo |
+| `POST` | `/patient/{id}/visits` | Añadir una visita. Con `appointmentId`, marca la consulta como atendida |
+| `GET` | `/appointment?from=&to=` | Tu agenda entre dos días |
+| `POST` | `/appointment` | Nueva consulta: `patientId`, `startsAt`, `minutes` y `reason` |
+| `PUT`, `DELETE` | `/appointment/{id}` | Cambiar o cancelar una consulta pendiente |
+
+## Seguridad
+
+- Las contraseñas se guardan con BCrypt y la API nunca las devuelve.
+- La sesión dura 12 horas y en la base solo se guarda el hash del token.
+- Cada enfermero cambia solo su cuenta y ve solo su agenda. Las fichas y los historiales son comunes a todo el equipo.
+- El historial no se modifica ni se borra desde la API.
+
+Es un proyecto de clase: el registro está abierto a cualquiera, así que no guardes en él datos de pacientes reales.
+
+## Tests
 
 ```bash
-# Example if using Maven
-mvn clean install
+./mvnw verify
 ```
 
------
+Prueban la API entera con una base en memoria. GitHub Actions los pasa en cada push.
 
-## 💻 Usage and API Endpoints
+## Equipo
 
-The API is executed using Spring Boot and all functionalities must be checked using **Postman**.
-
-### 1\. Run the Application
-
-Start the Spring Boot application:
-
-```bash
-mvn spring-boot:run
-```
-
-The service will typically start on `http://localhost:8080`.
-
-### 2\. Core REST Endpoints
-
-The API includes functionalities for authentication, reading static data (initial version), and full CRUD operations (final version).
-
-| Functionality | HTTP Method | Endpoint Path | Source & Description |
-| :--- | :--- | :--- | :--- |
-| **Nurse Login** | `POST` | `/nurse/login` | Validates nurse credentials (`user`, `pw`). |
-| **Retrieve All** | `GET` | `/nurse/index` | Gets a list of all registered nurses. |
-| **Search by Name** | `GET` | `/nurse/name/{name}` | Finds a nurse by name. |
-| **Create Nurse** | `POST` | `/nurse` | Creates a new nurse record (Returns **201 OK** or **400** on error). |
-| **Retrieve by ID** | `GET` | `/nurse/{id}` | Finds a nurse by their ID (Returns **200 OK** or **404 KO**). |
-| **Update Nurse** | `PUT` | `/nurse/{id}` | Updates a nurse record by ID (Handles **200 OK, 404 KO, 400 KO**). |
-| **Delete Nurse** | `DELETE` | `/nurse/{id}` | Deletes a nurse record by ID (Returns **200 OK** or **404 KO**). |
-
------
-
-## 🛠️ Continuous Integration (CI)
-
-A CI pipeline is set up using **GitHub Actions** to ensure unit tests are executed automatically whenever code changes are committed.
-
-### CI Workflow Goals
-
-  * **Test Coverage:** Basic unit tests cover the most critical functions, including all methods of the `NurseController`.
-  * **Automatic Checks:** The pipeline runs automatically on **Pull Requests**.
-  * **Error Detection:** It verifies that all unit tests complete successfully, detecting errors early if a simulated failure is introduced.
+Eric Rodríguez Rojo, Marc Fernández González y Abril Palau Pardillos.
