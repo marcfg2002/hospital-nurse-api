@@ -1,5 +1,7 @@
 # 🐪 Cocky Camel Hospital: API de enfermería
 
+[![Tests](https://github.com/marcfg2002/hospital-nurse-api/actions/workflows/ci.yml/badge.svg)](https://github.com/marcfg2002/hospital-nurse-api/actions/workflows/ci.yml)
+
 API REST en Spring Boot para el equipo de enfermería de un hospital: cuentas, agenda de consultas, pacientes e historial de visitas con constantes vitales. La usa la [app Android](https://github.com/marcfg2002/hospital-nurse-app).
 
 ## Probarla sin instalar MySQL
